@@ -17,7 +17,7 @@
 
 ## Implementation
 
-Built with Swift, UIKit, Core Graphics, and CADisplayLink. Animation geometry and timing are based on frame-by-frame analysis of the Android reference.
+Built with Swift, UIKit, Core Graphics, and CADisplayLink.
 
 Fully local rendering with no additional dependencies.
 
