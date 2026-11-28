@@ -20,3 +20,17 @@
 Built with Swift, UIKit, Core Graphics, and CADisplayLink. Animation geometry and timing are based on frame-by-frame analysis of the Android reference.
 
 Fully local rendering with no additional dependencies.
+
+## Build app
+
+This branch uses the existing [Telegram-iOS build system](https://github.com/TelegramMessenger/Telegram-iOS)
+```
+# clone telegram-ios https://github.com/TelegramMessenger/Telegram-iOS
+
+git checkout 24638bc69b
+
+# apply changes https://github.com/col3name/live-subtitles/blob/main/changes.patch
+git apply changes.patch
+
+# follow build instruction at telegram-ios repo
+```
