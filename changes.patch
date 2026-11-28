@@ -1,0 +1,1589 @@
+From fc93f11a3da2491c05fb5f3d33ad66253207afa7 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 01:04:18 +0300
+Subject: [PATCH 01/10] feat: v2
+
+---
+ MODULE.bazel.lock                             |   6 +-
+ .../TGModernConversationInputMicButton.h      |   3 +
+ .../TGModernConversationInputMicButton.m      |   8 ++
+ .../Sources/ChatTextInputPanelNode.swift      |  16 ++-
+ .../ChatTextInputMediaRecordingButton.swift   | 115 +++++++++++++++++-
+ 5 files changed, 144 insertions(+), 4 deletions(-)
+
+diff --git a/MODULE.bazel.lock b/MODULE.bazel.lock
+index 865568cd75..04afe0726b 100644
+--- a/MODULE.bazel.lock
++++ b/MODULE.bazel.lock
+@@ -141,7 +141,8 @@
+     "https://bcr.bazel.build/modules/rules_cc/0.2.16/MODULE.bazel": "9242fa89f950c6ef7702801ab53922e99c69b02310c39fb6e62b2bd30df2a1d4",
+     "https://bcr.bazel.build/modules/rules_cc/0.2.17/MODULE.bazel": "1849602c86cb60da8613d2de887f9566a6d354a6df6d7009f9d04a14402f9a84",
+     "https://bcr.bazel.build/modules/rules_cc/0.2.20/MODULE.bazel": "f5c07bce5ddcb99be21a0812ff5aadb439e688b7449c6542152363b2fd859c1a",
+-    "https://bcr.bazel.build/modules/rules_cc/0.2.20/source.json": "1155433dc6b8161bc339ce94095b337ed95feb1f048b014e10b62339d4b4239c",
++    "https://bcr.bazel.build/modules/rules_cc/0.2.26/MODULE.bazel": "a9f7b7f4a52747910965bddb1f58fc1fef50604ed1980ebdd16ea6f446d92249",
++    "https://bcr.bazel.build/modules/rules_cc/0.2.26/source.json": "bf9ff315da6055c1e374d627012cc51947a05b3560674af7d69fbedbb4fde6ef",
+     "https://bcr.bazel.build/modules/rules_cc/0.2.4/MODULE.bazel": "1ff1223dfd24f3ecf8f028446d4a27608aa43c3f41e346d22838a4223980b8cc",
+     "https://bcr.bazel.build/modules/rules_cc/0.2.8/MODULE.bazel": "f1df20f0bf22c28192a794f29b501ee2018fa37a3862a1a2132ae2940a23a642",
+     "https://bcr.bazel.build/modules/rules_foreign_cc/0.9.0/MODULE.bazel": "c9e8c682bf75b0e7c704166d79b599f93b72cfca5ad7477df596947891feeef6",
+@@ -487,7 +488,7 @@
+     },
+     "@@rules_rust+//crate_universe:extensions.bzl%crate": {
+       "general": {
+-        "bzlTransitiveDigest": "MPVNXlv2DHXqaOon9nYb5ymdGg8asheKXU+xuNs1lgQ=",
++        "bzlTransitiveDigest": "aNa8g4XarFabemK09xycwgUnl10DwVq7ftpZX0rxV/I=",
+         "usagesDigest": "XP8gfiEDmglVlgiIkJlvBxyBVrVG9NfZJX6mHiuuiw0=",
+         "recordedInputs": [
+           "ENV:CARGO_BAZEL_DEBUG \\0",
+@@ -500,6 +501,7 @@
+           "ENV:REPIN \\0",
+           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",
+           "REPO_MAPPING:bazel_features+,bazel_features_version bazel_features++version_extension+bazel_features_version",
++          "REPO_MAPPING:rules_cc+,bazel_features bazel_features+",
+           "REPO_MAPPING:rules_cc+,bazel_skylib bazel_skylib+",
+           "REPO_MAPPING:rules_cc+,bazel_tools bazel_tools",
+           "REPO_MAPPING:rules_cc+,cc_compatibility_proxy rules_cc++compatibility_proxy+cc_compatibility_proxy",
+diff --git a/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h b/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h
+index d54279e63e..aab53e2461 100644
+--- a/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h
++++ b/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h
+@@ -82,6 +82,9 @@
+ @property (nonatomic, assign) bool blocking;
+ @property (nonatomic, readonly) bool locked;
+ @property (nonatomic) bool fadeDisabled;
++// Read-only access to the actual recording artwork for interactive cancel dust.
++@property (nonatomic, readonly) UIImageView *recordingDustCircleView;
++@property (nonatomic, readonly) UIImage *recordingDustIconImage;
+ // Set while the host animates the decoration out itself (flying it into the sent message): -animateOut: then
+ // leaves the decoration alone and does not dismiss the presentation; the host calls -dismiss when it is done.
+ @property (nonatomic) bool decorationAnimatesOutExternally;
+diff --git a/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m b/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m
+index f536dacdca..a7c023148a 100644
+--- a/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m
++++ b/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m
+@@ -165,6 +165,14 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
+ 
+ @implementation TGModernConversationInputMicButton
+ 
++- (UIImageView *)recordingDustCircleView {
++    return _innerCircleView;
++}
++
++- (UIImage *)recordingDustIconImage {
++    return _innerIconView.image;
++}
++
+ - (void)setFadeDisabled:(bool)fadeDisabled {
+     _fadeDisabled = fadeDisabled;
+     _iconView.alpha = fadeDisabled ? 0.5f : 1.0f;
+diff --git a/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift b/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
+index 834a34c72b..8054d186a0 100644
+--- a/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
++++ b/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
+@@ -3075,7 +3075,21 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
+             }
+             
+             audioRecordingDotView.bounds = CGRect(origin: .zero, size: dotFrame.size)
+-            
++
++            // Anchor the trash to the leading recording dot in the composer, not
++            // to the sliding hint. dotFrame is in the glass content view's space.
++            let isDustVisible = self.mediaActionButtons.micButton.updateRecordingCancelDust(
++                targetView: self.glassBackgroundContainer.contentView,
++                targetPoint: dotFrame.center,
++                enabled: !isLocked && !hideInfo
++            )
++            // Avoid drawing the blinking recording dot underneath the trash glyph.
++            audioRecordingDotView.isHidden = isDustVisible
++            if isDustVisible {
++                let dustHintAlpha = max(0.0, 1.0 - (self.mediaActionButtons.micButton.cancelTranslation - cancelTransformThreshold) / 22.0)
++                audioRecordingCancelIndicator.alpha *= dustHintAlpha
++            }
++
+             if animateDotAppearing {
+                 audioRecordingDotView.layer.animateScale(from: 0.3, to: 1, duration: 0.15, delay: 0, removeOnCompletion: false)
+             
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+index 868023868c..7f70bee156 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+@@ -215,6 +215,11 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     private var startTouchLocation: CGPoint?
+     fileprivate var controlsOffset: CGFloat = 0.0
+     public private(set) var cancelTranslation: CGFloat = 0.0
++    private var recordingCancelDust: RecordingCancelDustView?
++    private weak var recordingDustTargetView: UIView?
++    private var recordingDustTargetPoint: CGPoint = .zero
++    private var recordingDustEnabled = true
++    private var recordingDustLastFailure: String?
+     
+     private var micLevelDisposable: MetaDisposable?
+ 
+@@ -400,6 +405,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     }
+     
+     deinit {
++        self.recordingCancelDust?.dispose()
+         if let micLevelDisposable = self.micLevelDisposable {
+             micLevelDisposable.dispose()
+         }
+@@ -515,6 +521,10 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     }
+     
+     public func micButtonInteractionBegan() {
++        self.clearRecordingCancelDust()
++        self.recordingDustTargetView = nil
++        self.recordingDustEnabled = true
++        self.recordingDustLastFailure = nil
+         if self.fadeDisabled {
+             self.recordingDisabled()
+         } else {
+@@ -534,10 +544,15 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     public func micButtonInteractionCancelled(_ velocity: CGPoint) {
+         //print("\(CFAbsoluteTimeGetCurrent()) cancelled")
+         self.modeTimeoutTimer?.invalidate()
++        if self.recordingCancelDust == nil, self.cancelTranslation > 4.0 {
++            self.renderRecordingCancelDust()
++        }
++        self.recordingCancelDust?.commit()
+         self.endRecording(false)
+     }
+     
+     public func micButtonInteractionCompleted(_ velocity: CGPoint) {
++        self.clearRecordingCancelDust()
+         //print("\(CFAbsoluteTimeGetCurrent()) completed")
+         if let modeTimeoutTimer = self.modeTimeoutTimer {
+             //print("\(CFAbsoluteTimeGetCurrent()) switch")
+@@ -556,9 +571,102 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     public func micButtonInteractionUpdateCancelTranslation(_ translation: CGFloat) {
+         self.cancelTranslation = translation
+         self.updateCancelTranslation()
++        // Do not depend on the input panel being laid out during this event.
++        self.renderRecordingCancelDust()
+     }
+-    
++
++    private func clearRecordingCancelDust() {
++        self.recordingCancelDust?.dispose()
++        self.recordingCancelDust = nil
++    }
++
++    /// The panel provides the desired attractor position, but never owns the effect lifecycle.
++    @discardableResult
++    public func updateRecordingCancelDust(targetView: UIView, targetPoint: CGPoint, enabled: Bool) -> Bool {
++        self.recordingDustTargetView = targetView
++        self.recordingDustTargetPoint = targetPoint
++        self.recordingDustEnabled = enabled
++        return enabled && self.mode == .audio && !UIAccessibility.isReduceMotionEnabled && self.recordingCancelDust?.superview != nil && self.cancelTranslation > 4.0
++    }
++
++    private func recordingDustFailure(_ reason: String) {
++        if self.recordingDustLastFailure != reason {
++            self.recordingDustLastFailure = reason
++            #if DEBUG
++            print("[RecordingDust] \(reason)")
++            #endif
++        }
++    }
++
++    private func renderRecordingCancelDust() {
++        if self.recordingCancelDust?.isFinishing == true {
++            return
++        }
++        guard self.recordingDustEnabled, self.mode == .audio, !self.isAnimatingOut, !self.isDecorationFlying, !UIAccessibility.isReduceMotionEnabled, self.cancelTranslation > 4.0 else {
++            if self.cancelTranslation > 4.0 {
++                self.recordingDustFailure("Skipped: enabled=\(self.recordingDustEnabled), audio=\(self.mode == .audio), exiting=\(self.isAnimatingOut), flying=\(self.isDecorationFlying), reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
++            }
++            self.clearRecordingCancelDust()
++            return
++        }
++        // The overlay itself is the source of truth; the panel's audioRecorder may
++        // not yet be assigned when the first tracking callback arrives.
++        guard let circle = self.recordingDustCircleView, let decoration = self.micDecorationValue,
++              let host = decoration.superview, let window = host.window ?? circle.window,
++              circle.superview != nil else {
++            self.recordingDustFailure("Recording overlay not attached")
++            self.clearRecordingCancelDust()
++            return
++        }
++        let center = host.convert(decoration.center, to: window)
++        guard center.x.isFinite, center.y.isFinite else {
++            self.recordingDustFailure("Invalid microphone center")
++            self.clearRecordingCancelDust()
++            return
++        }
++        // Keep the fallback at the leading composer edge as well. The live
++        // recording dot supplied by the panel takes precedence whenever available.
++        var target = CGPoint(x: window.bounds.minX + 48.0, y: center.y)
++        if let targetView = self.recordingDustTargetView, let targetWindow = targetView.window {
++            let point = targetView.convert(self.recordingDustTargetPoint, to: targetWindow)
++            let rect = CGRect(x: point.x, y: point.y, width: 1.0, height: 1.0)
++            let converted: CGRect
++            if targetWindow === window {
++                converted = rect
++            } else {
++                // Both window frames are in screen coordinates in the recording presenter.
++                converted = rect.offsetBy(dx: targetWindow.frame.minX - window.frame.minX, dy: targetWindow.frame.minY - window.frame.minY)
++            }
++            if !converted.isNull, converted.midX.isFinite, converted.midY.isFinite,
++               window.bounds.insetBy(dx: -10.0, dy: -10.0).contains(CGPoint(x: converted.midX, y: converted.midY)), converted.midX < center.x - 30.0 {
++                target = CGPoint(x: converted.midX, y: converted.midY)
++            }
++        }
++        let effect: RecordingCancelDustView
++        if let current = self.recordingCancelDust {
++            effect = current
++        } else {
++            let current = RecordingCancelDustView(
++                circleView: circle,
++                decoration: decoration,
++                fillColor: self.theme.chat.inputPanel.actionControlFillColor,
++                iconColor: self.theme.chat.inputPanel.actionControlForegroundColor,
++                tint: self.theme.chat.inputPanel.panelControlColor
++            )
++            self.recordingCancelDust = current
++            effect = current
++            self.recordingDustFailure("Particle renderer started (procedural artwork)")
++        }
++        effect.update(in: window, host: host, sourceAnchor: center, target: target, translation: self.cancelTranslation)
++        if effect.superview == nil {
++            self.recordingDustFailure("Particle renderer has no visible region")
++            self.clearRecordingCancelDust()
++        }
++    }
++
+     public func micButtonInteractionLocked() {
++        self.recordingDustEnabled = false
++        self.clearRecordingCancelDust()
+         self.updateLocked(true)
+     }
+     
+@@ -566,6 +674,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     }
+     
+     public func micButtonInteractionStopped() {
++        self.clearRecordingCancelDust()
+         self.stopRecording()
+     }
+     
+@@ -597,6 +706,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     }
+     
+     override public func animateIn() {
++        self.clearRecordingCancelDust()
+         // A recording started before the last blob arrived in its message: that flight's recording UI goes now.
+         if self.isDecorationFlying {
+             self.finishDecorationFlight(flightId: self.decorationFlightId)
+@@ -625,6 +735,9 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+ 
+     override public func animateOut(_ toSmallSize: Bool) {
+         self.isAnimatingOut = true
++        if self.recordingCancelDust?.isFinishing != true {
++            self.clearRecordingCancelDust()
++        }
+         super.animateOut(toSmallSize)
+         
+         micDecoration.stopAnimating()
+-- 
+2.44.0
+
+
+From 5a80e79f98b8f9a996bf839ec5c4ac5d5665ef1d Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 01:11:54 +0300
+Subject: [PATCH 02/10] feat: v3
+
+---
+ .../ChatTextInputMediaRecordingButton.swift   | 19 +++++++++----------
+ 1 file changed, 9 insertions(+), 10 deletions(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+index 7f70bee156..14558afdfe 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+@@ -544,10 +544,12 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     public func micButtonInteractionCancelled(_ velocity: CGPoint) {
+         //print("\(CFAbsoluteTimeGetCurrent()) cancelled")
+         self.modeTimeoutTimer?.invalidate()
+-        if self.recordingCancelDust == nil, self.cancelTranslation > 4.0 {
++        // The native gesture has committed to discard (150 pt while tracking,
++        // or its existing distance/velocity rule on release). Only now emit dust.
++        if self.recordingCancelDust == nil, self.cancelTranslation > 0.0 || velocity.x < -400.0 {
+             self.renderRecordingCancelDust()
++            self.recordingCancelDust?.commit()
+         }
+-        self.recordingCancelDust?.commit()
+         self.endRecording(false)
+     }
+     
+@@ -571,8 +573,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     public func micButtonInteractionUpdateCancelTranslation(_ translation: CGFloat) {
+         self.cancelTranslation = translation
+         self.updateCancelTranslation()
+-        // Do not depend on the input panel being laid out during this event.
+-        self.renderRecordingCancelDust()
++        // Tracking only updates the native composer. No particles before cancellation.
+     }
+ 
+     private func clearRecordingCancelDust() {
+@@ -586,7 +587,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+         self.recordingDustTargetView = targetView
+         self.recordingDustTargetPoint = targetPoint
+         self.recordingDustEnabled = enabled
+-        return enabled && self.mode == .audio && !UIAccessibility.isReduceMotionEnabled && self.recordingCancelDust?.superview != nil && self.cancelTranslation > 4.0
++        return enabled && self.mode == .audio && !UIAccessibility.isReduceMotionEnabled && self.recordingCancelDust?.isFinishing == true && self.recordingCancelDust?.superview != nil
+     }
+ 
+     private func recordingDustFailure(_ reason: String) {
+@@ -602,10 +603,8 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+         if self.recordingCancelDust?.isFinishing == true {
+             return
+         }
+-        guard self.recordingDustEnabled, self.mode == .audio, !self.isAnimatingOut, !self.isDecorationFlying, !UIAccessibility.isReduceMotionEnabled, self.cancelTranslation > 4.0 else {
+-            if self.cancelTranslation > 4.0 {
+-                self.recordingDustFailure("Skipped: enabled=\(self.recordingDustEnabled), audio=\(self.mode == .audio), exiting=\(self.isAnimatingOut), flying=\(self.isDecorationFlying), reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
+-            }
++        guard self.recordingDustEnabled, self.mode == .audio, !self.isAnimatingOut, !self.isDecorationFlying, !UIAccessibility.isReduceMotionEnabled else {
++            self.recordingDustFailure("Skipped: enabled=\(self.recordingDustEnabled), audio=\(self.mode == .audio), exiting=\(self.isAnimatingOut), flying=\(self.isDecorationFlying), reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
+             self.clearRecordingCancelDust()
+             return
+         }
+@@ -655,7 +654,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+             )
+             self.recordingCancelDust = current
+             effect = current
+-            self.recordingDustFailure("Particle renderer started (procedural artwork)")
++            self.recordingDustFailure("Particle renderer started (cancel committed, upper arc)")
+         }
+         effect.update(in: window, host: host, sourceAnchor: center, target: target, translation: self.cancelTranslation)
+         if effect.superview == nil {
+-- 
+2.44.0
+
+
+From 67bad5e3c5f563e9e716edd5a2a63b70c095236f Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 01:59:24 +0300
+Subject: [PATCH 03/10] feat: v5
+
+---
+ .../TGModernConversationInputMicButton.h      |  2 +
+ .../TGModernConversationInputMicButton.m      | 52 +++++++++++++++++--
+ .../ChatTextInputMediaRecordingButton.swift   |  7 ++-
+ 3 files changed, 56 insertions(+), 5 deletions(-)
+
+diff --git a/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h b/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h
+index aab53e2461..5fbe2d940e 100644
+--- a/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h
++++ b/submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGModernConversationInputMicButton.h
+@@ -85,6 +85,8 @@
+ // Read-only access to the actual recording artwork for interactive cancel dust.
+ @property (nonatomic, readonly) UIImageView *recordingDustCircleView;
+ @property (nonatomic, readonly) UIImage *recordingDustIconImage;
++// Nonzero only for the chat audio recorder that opts into the reference geometry.
++@property (nonatomic) CGFloat recordingDustBaseDiameter;
+ // Set while the host animates the decoration out itself (flying it into the sent message): -animateOut: then
+ // leaves the decoration alone and does not dismiss the presentation; the host calls -dismiss when it is done.
+ @property (nonatomic) bool decorationAnimatesOutExternally;
+diff --git a/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m b/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m
+index a7c023148a..5578390e0b 100644
+--- a/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m
++++ b/submodules/LegacyComponents/Sources/TGModernConversationInputMicButton.m
+@@ -800,6 +800,33 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
+     return false;
+ }
+ 
++- (BOOL)usesRecordingDustReferenceGeometry {
++    return _animatedIn && !_locked && self.recordingDustBaseDiameter > 1.0f;
++}
++
++- (CGFloat)recordingDustCancelDistance {
++    CGFloat width = self.window.bounds.size.width;
++    return width > 0.0f ? MIN(width * 0.35f, 140.0f) : 140.0f;
++}
++
++- (void)applyRecordingDustReferencePosition:(CGFloat)distanceX {
++    CGFloat distance = [self recordingDustCancelDistance];
++    CGFloat x = MAX(-distance, MIN(0.0f, distanceX));
++    CGFloat progress = -x / distance;
++    CGFloat endScale = MIN(1.0f, 58.0f / self.recordingDustBaseDiameter);
++    _currentScale = 1.0f + (endScale - 1.0f) * progress;
++    _cancelTargetTranslation = x;
++    _cancelTranslation = x;
++    // Translation is in parent coordinates, not multiplied by the circle scale.
++    CGAffineTransform transform = CGAffineTransformMake(_currentScale, 0, 0, _currentScale, x, _currentTranslation);
++    [_innerCircleView.layer removeAnimationForKey:@"transform"];
++    [_decoration.layer removeAnimationForKey:@"transform"];
++    _innerCircleView.transform = transform;
++    if (!_decorationAnimatesOutExternally) {
++        _decoration.transform = transform;
++    }
++}
++
+ - (BOOL)continueTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event
+ {
+     if ([super continueTrackingWithTouch:touch withEvent:event])
+@@ -837,11 +864,17 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
+                 _lockArrowView.transform = CGAffineTransformMakeTranslation(0.0f, -39.0f * targetLockness);
+             }
+             
++            BOOL referenceGeometry = [self usesRecordingDustReferenceGeometry];
++            if (referenceGeometry && (distanceX < 0.0f || _cancelTranslation < 0.0f)) {
++                // Set the final geometry synchronously before notifying Swift.
++                [self applyRecordingDustReferencePosition:distanceX];
++            }
+             id<TGModernConversationInputMicButtonDelegate> delegate = _delegate;
+             if ([delegate respondsToSelector:@selector(micButtonInteractionUpdateCancelTranslation:)])
+                 [delegate micButtonInteractionUpdateCancelTranslation:-_cancelTargetTranslation];
+             
+-            if (distanceX < -150.0f) {
++            BOOL didReachCancelPoint = referenceGeometry ? distanceX <= -[self recordingDustCancelDistance] : distanceX < -150.0f;
++            if (didReachCancelPoint) {
+                 id<TGModernConversationInputMicButtonDelegate> delegate = _delegate;
+                 if ([delegate respondsToSelector:@selector(micButtonInteractionCancelled:)])
+                     [delegate micButtonInteractionCancelled:velocity];
+@@ -909,7 +942,16 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
+         
+         CGPoint velocity = _lastVelocity;
+         id<TGModernConversationInputMicButtonDelegate> delegate = _delegate;
+-        if (velocity.x < -400.0f || distanceX < -100.0)
++        BOOL referenceGeometry = [self usesRecordingDustReferenceGeometry];
++        CGFloat releaseDistance = referenceGeometry ? [self recordingDustCancelDistance] * 0.55f : 100.0f;
++        BOOL shouldCancelRecording = velocity.x < -400.0f || distanceX < -releaseDistance;
++        if (referenceGeometry && shouldCancelRecording) {
++            [self applyRecordingDustReferencePosition:distanceX];
++            if ([delegate respondsToSelector:@selector(micButtonInteractionUpdateCancelTranslation:)]) {
++                [delegate micButtonInteractionUpdateCancelTranslation:-_cancelTargetTranslation];
++            }
++        }
++        if (shouldCancelRecording)
+         {
+             if ([delegate respondsToSelector:@selector(micButtonInteractionCancelled:)])
+                 [delegate micButtonInteractionCancelled:_lastVelocity];
+@@ -982,7 +1024,11 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
+             _lockPanelWrapperView.transform = translation;
+         
+         transform = CGAffineTransformScale(translation, _currentScale, _currentScale);
+-        transform = CGAffineTransformTranslate(transform, _cancelTranslation, 0);
++        if ([self usesRecordingDustReferenceGeometry]) {
++            transform.tx = _cancelTranslation;
++        } else {
++            transform = CGAffineTransformTranslate(transform, _cancelTranslation, 0);
++        }
+         
+         _innerCircleView.transform = transform;
+         //_innerIconWrapperView.transform = transform;
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+index 14558afdfe..e804f2bc51 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+@@ -524,6 +524,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+         self.clearRecordingCancelDust()
+         self.recordingDustTargetView = nil
+         self.recordingDustEnabled = true
++        self.recordingDustBaseDiameter = 0.0
+         self.recordingDustLastFailure = nil
+         if self.fadeDisabled {
+             self.recordingDisabled()
+@@ -544,8 +545,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+     public func micButtonInteractionCancelled(_ velocity: CGPoint) {
+         //print("\(CFAbsoluteTimeGetCurrent()) cancelled")
+         self.modeTimeoutTimer?.invalidate()
+-        // The native gesture has committed to discard (150 pt while tracking,
+-        // or its existing distance/velocity rule on release). Only now emit dust.
++        // The native gesture has committed to discard. Only now emit dust.
+         if self.recordingCancelDust == nil, self.cancelTranslation > 0.0 || velocity.x < -400.0 {
+             self.renderRecordingCancelDust()
+             self.recordingCancelDust?.commit()
+@@ -587,6 +587,8 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+         self.recordingDustTargetView = targetView
+         self.recordingDustTargetPoint = targetPoint
+         self.recordingDustEnabled = enabled
++        // Restore the original iOS tracking geometry (no Android opt-in).
++        self.recordingDustBaseDiameter = 0.0
+         return enabled && self.mode == .audio && !UIAccessibility.isReduceMotionEnabled && self.recordingCancelDust?.isFinishing == true && self.recordingCancelDust?.superview != nil
+     }
+ 
+@@ -665,6 +667,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+ 
+     public func micButtonInteractionLocked() {
+         self.recordingDustEnabled = false
++        self.recordingDustBaseDiameter = 0.0
+         self.clearRecordingCancelDust()
+         self.updateLocked(true)
+     }
+-- 
+2.44.0
+
+
+From f56810afb853b5af6dd285b67c6d7205c6dbd709 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 02:17:30 +0300
+Subject: [PATCH 04/10] feat: v6 dust
+
+---
+ .../Sources/RecordingCancelDustView.swift     | 415 ++++++++++++++++++
+ 1 file changed, 415 insertions(+)
+ create mode 100644 submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+new file mode 100644
+index 0000000000..71bfa934e9
+--- /dev/null
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -0,0 +1,415 @@
++import Foundation
++import UIKit
++import QuartzCore
++
++/// One-shot dust after the native recorder commits to cancelling.
++/// The effect survives dismissal of the recording presenter.
++final class RecordingCancelDustView: UIView {
++    private struct Particle {
++        let x: CGFloat
++        let y: CGFloat
++        let red: CGFloat
++        let green: CGFloat
++        let blue: CGFloat
++        let alpha: CGFloat
++        let seed: CGFloat
++        let threshold: CGFloat
++    }
++
++    private final class NativeState {
++        weak var view: UIView?
++        let alpha: CGFloat
++        let hidden: Bool
++
++        init(_ view: UIView) {
++            self.view = view
++            self.alpha = view.alpha
++            self.hidden = view.isHidden
++        }
++    }
++
++    private final class FrameTarget: NSObject {
++        weak var owner: RecordingCancelDustView?
++
++        @objc func tick(_ link: CADisplayLink) {
++            self.owner?.tick(link)
++        }
++    }
++
++    private static let sampleCount = 56
++    private static let breakupDuration: CFTimeInterval = 0.15
++    private static let flightDuration: CFTimeInterval = 0.43
++    private let particles: [Particle]
++    private let nativeStates: [NativeState]
++    private let tint: UIColor
++    private let diameter: CGFloat
++    private var drawingOrigin: CGPoint = .zero
++    private var attractor: CGPoint = .zero
++    private var source: CGPoint = .zero
++    private var scale: CGFloat = 1.0
++    private var progress: CGFloat = 0.0
++    private var blend: CGFloat = 0.0
++    private var finishStart: CFTimeInterval = 0.0
++    private var finishProgress: CGFloat = 0.0
++    private var finishBlend: CGFloat = 0.0
++    private var displayLink: CADisplayLink?
++    private var frameTarget: FrameTarget?
++    private(set) var isFinishing = false
++    private var isDisposed = false
++
++    // Build the artwork directly. The native Liquid Glass decoration need not
++    // expose a readable bitmap (and the legacy circle may have empty bounds).
++    init(circleView: UIImageView, decoration: UIView, fillColor: UIColor, iconColor: UIColor, tint: UIColor) {
++        let nativeWidth = circleView.bounds.width
++        let diameter: CGFloat = nativeWidth.isFinite && nativeWidth > 1.0 ? nativeWidth : 110.0
++        let count = Self.sampleCount
++        let fill = Self.rgba(fillColor.resolvedColor(with: decoration.traitCollection), fallback: (0.0, 0.48, 1.0, 1.0))
++        let foreground = Self.rgba(iconColor.resolvedColor(with: decoration.traitCollection), fallback: (1.0, 1.0, 1.0, 1.0))
++        var particles: [Particle] = []
++        particles.reserveCapacity(count * count)
++        let edge = 0.7 / CGFloat(count)
++        for y in 0 ..< count {
++            for x in 0 ..< count {
++                let u = (CGFloat(x) + 0.5) / CGFloat(count) - 0.5
++                let v = (CGFloat(y) + 0.5) / CGFloat(count) - 0.5
++                let coverage = Self.smooth((0.5 - hypot(u, v) + edge) / (2.0 * edge))
++                if coverage < 0.02 {
++                    continue
++                }
++                let seed = Self.random(y * count + x)
++                // The microphone is drawn from analytic shapes in normalized
++                // coordinates. No UIImage, CGContext or pixel readback is used.
++                let glyph = Self.microphoneCoverage(x: u, y: v, edge: edge)
++                let threshold = min(0.58, max(0.0, 0.01 + (u + 0.5) * 0.39 + seed * 0.14))
++                particles.append(Particle(
++                    x: u, y: v,
++                    red: fill.0 + (foreground.0 - fill.0) * glyph,
++                    green: fill.1 + (foreground.1 - fill.1) * glyph,
++                    blue: fill.2 + (foreground.2 - fill.2) * glyph,
++                    alpha: coverage * (fill.3 + (foreground.3 - fill.3) * glyph),
++                    seed: seed, threshold: threshold
++                ))
++            }
++        }
++        self.particles = particles
++        self.nativeStates = [NativeState(circleView), NativeState(decoration)]
++        self.tint = tint
++        self.diameter = diameter
++        super.init(frame: .zero)
++        self.isOpaque = false
++        self.backgroundColor = .clear
++        self.isUserInteractionEnabled = false
++        self.accessibilityElementsHidden = true
++        self.contentMode = .redraw
++        self.layer.zPosition = 1000.0
++    }
++
++    required init?(coder: NSCoder) {
++        fatalError("init(coder:) has not been implemented")
++    }
++
++    deinit {
++        self.displayLink?.invalidate()
++    }
++
++    private static func rgba(_ color: UIColor, fallback: (CGFloat, CGFloat, CGFloat, CGFloat)) -> (CGFloat, CGFloat, CGFloat, CGFloat) {
++        var r: CGFloat = 0.0
++        var g: CGFloat = 0.0
++        var b: CGFloat = 0.0
++        var a: CGFloat = 0.0
++        if color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.01 {
++            return (r, g, b, a)
++        }
++        var white: CGFloat = 0.0
++        if color.getWhite(&white, alpha: &a), a > 0.01 {
++            return (white, white, white, a)
++        }
++        return fallback
++    }
++
++    private static func microphoneCoverage(x: CGFloat, y: CGFloat, edge: CGFloat) -> CGFloat {
++        // Signed distances to the rounded microphone capsule, U-shaped cradle,
++        // stem and base. Positive distance means outside the white glyph.
++        let capsule = hypot(x, y - min(0.022, max(-0.067, y))) - 0.043
++        let capsuleOutline = abs(capsule) - 0.009
++        let arcRadius: CGFloat = 0.077
++        let cradleArc: CGFloat = y >= 0.015 ? abs(hypot(x, y - 0.015) - arcRadius) - 0.010 : 1.0
++        let cradleSides = hypot(abs(x) - arcRadius, y - min(0.015, max(-0.016, y))) - 0.010
++        let stem = hypot(x, y - min(0.125, max(0.088, y))) - 0.009
++        let base = hypot(x - min(0.042, max(-0.042, x)), y - 0.125) - 0.009
++        let d = min(min(capsuleOutline, cradleArc), min(cradleSides, min(stem, base)))
++        return Self.smooth((edge - d) / (2.0 * edge))
++    }
++
++    private static func random(_ index: Int) -> CGFloat {
++        let bits = UInt32(truncatingIfNeeded: index) &* 1664525 &+ 1013904223
++        let mixed = (bits ^ (bits >> 16)) &* 2246822519
++        return CGFloat(mixed & 0xffff) / 65535.0
++    }
++
++    private static func smooth(_ x: CGFloat) -> CGFloat {
++        let t = min(1.0, max(0.0, x))
++        return t * t * (3.0 - 2.0 * t)
++    }
++
++    func update(in window: UIWindow, host: UIView, sourceAnchor: CGPoint, target: CGPoint, translation: CGFloat) {
++        guard !self.isFinishing else {
++            return
++        }
++        self.attractor = target
++        // Match the original iOS transform: scale the circle and then translate.
++        self.scale = max(0.4, 1.0 - translation / 300.0)
++        self.source = CGPoint(x: sourceAnchor.x - translation * self.scale, y: sourceAnchor.y)
++        // Freeze the source at the cancellation point; animation time, not the
++        // finger displacement, now drives the entire particle flight.
++        self.progress = 0.0
++        self.blend = 1.0
++        let radius = self.diameter * 0.5 + 20.0
++        let arcPadding: CGFloat = 82.0
++        let region = CGRect(
++            x: min(self.source.x, target.x) - radius,
++            y: min(self.source.y, target.y) - radius - arcPadding,
++            width: abs(self.source.x - target.x) + radius * 2.0,
++            height: abs(self.source.y - target.y) + radius * 2.0 + arcPadding
++        ).intersection(window.bounds)
++        guard !region.isNull, !region.isEmpty else {
++            self.dispose()
++            return
++        }
++        // Use the same presentation subtree as the microphone instead of a raw
++        // UIWindow sibling that can end up behind Telegram's recording presenter.
++        let localRegion = window.convert(region, to: host)
++        guard !localRegion.isNull, !localRegion.isEmpty, localRegion.minX.isFinite, localRegion.minY.isFinite, localRegion.width.isFinite, localRegion.height.isFinite else {
++            self.dispose()
++            return
++        }
++        self.drawingOrigin = region.origin
++        if self.superview !== host {
++            host.addSubview(self)
++        }
++        host.bringSubviewToFront(self)
++        if self.frame != localRegion {
++            self.frame = localRegion
++        }
++        // Fade the blob out as its snapshot fragments become visible. No touch
++        // recognizer or recording state is changed.
++        UIView.performWithoutAnimation {
++            for state in self.nativeStates {
++                state.view?.layer.removeAnimation(forKey: "opacity")
++                state.view?.alpha = state.alpha * (1.0 - self.blend)
++            }
++        }
++        self.setNeedsDisplay()
++    }
++
++    func commit() {
++        guard !self.isFinishing else {
++            return
++        }
++        // The recording presenter disappears after about 180 ms. Move the
++        // non-interactive effect to its owning window before recording is ended.
++        guard let window = self.window else {
++            self.dispose()
++            return
++        }
++        let region = self.convert(self.bounds, to: window)
++        guard !region.isNull, !region.isEmpty, region.minX.isFinite, region.minY.isFinite else {
++            self.dispose()
++            return
++        }
++        window.addSubview(self)
++        self.frame = region
++        window.bringSubviewToFront(self)
++        self.drawingOrigin = region.origin
++        self.isFinishing = true
++        self.finishProgress = self.progress
++        self.finishBlend = self.blend
++        self.finishStart = CACurrentMediaTime()
++        // The original animateOut has its own opacity animation. Keep the old
++        // recording blob hidden until that animation has finished.
++        for state in self.nativeStates {
++            state.view?.isHidden = true
++            state.view?.alpha = 0.0
++        }
++        let target = FrameTarget()
++        target.owner = self
++        self.frameTarget = target
++        let link = CADisplayLink(target: target, selector: #selector(FrameTarget.tick(_:)))
++        self.displayLink = link
++        link.add(to: .main, forMode: .common)
++    }
++
++    private func tick(_ link: CADisplayLink) {
++        let elapsed = max(0.0, link.timestamp - self.finishStart)
++        // Keep the original total duration and trash animation clock.
++        let duration = Self.breakupDuration + Self.flightDuration
++        let t = min(1.0, CGFloat(elapsed / duration))
++        self.progress = self.finishProgress + (1.0 - self.finishProgress) * t
++        self.blend = self.finishBlend + (1.0 - self.finishBlend) * Self.smooth(t * 3.0)
++        self.setNeedsDisplay()
++        if t >= 1.0 {
++            self.dispose()
++        }
++    }
++
++    func dispose() {
++        guard !self.isDisposed else {
++            return
++        }
++        self.isDisposed = true
++        self.displayLink?.invalidate()
++        self.displayLink = nil
++        self.frameTarget = nil
++        UIView.performWithoutAnimation {
++            for state in self.nativeStates {
++                if let view = state.view {
++                    view.isHidden = state.hidden
++                    // After commit, native animateOut owns opacity; do not flash the blob.
++                    if !self.isFinishing {
++                        view.alpha = state.alpha
++                    }
++                }
++            }
++        }
++        self.removeFromSuperview()
++    }
++
++    override func draw(_ rect: CGRect) {
++        guard let context = UIGraphicsGetCurrentContext() else {
++            return
++        }
++        let source = CGPoint(x: self.source.x - self.drawingOrigin.x, y: self.source.y - self.drawingOrigin.y)
++        let target = CGPoint(x: self.attractor.x - self.drawingOrigin.x, y: self.attractor.y - self.drawingOrigin.y)
++        let cell = self.diameter * self.scale / CGFloat(Self.sampleCount)
++        let p = self.progress
++        context.setAllowsAntialiasing(true)
++
++        let duration = Self.breakupDuration + Self.flightDuration
++        let split = CGFloat(Self.breakupDuration / duration)
++        // Break up locally during the first ~68 ms, overlapping the flight.
++        let breakupTime = min(1.0, p / (split * 0.45))
++        // Start attraction immediately; preserve the original arrival time
++        // and the entire trash animation clock (including its color and scale).
++        let particleArrivalProgress: CGFloat = 0.88
++        let flightTime = max(0.0, min(1.0, p / particleArrivalProgress))
++        let arcHeight: CGFloat = min(46.0, max(28.0, abs(source.x - target.x) * 0.15))
++
++        for particle in self.particles {
++            let offsetX = particle.x * self.diameter * self.scale
++            let offsetY = particle.y * self.diameter * self.scale
++            let leftBias = min(1.0, max(0.0, 0.5 - particle.x))
++            let radial = min(1.0, max(0.0, hypot(particle.x, particle.y) * 2.0))
++            let edgeBias = Self.smooth((radial - 0.42) / 0.58)
++
++            // First the outer contour peels off and starts moving to the trash.
++            // Almost immediately afterwards, the inner particles appear and join.
++            let breakup = Self.smooth(min(1.0, breakupTime * (1.05 + 0.55 * edgeBias + 0.08 * particle.seed)))
++            let scatterAngle = particle.seed * 2.0 * CGFloat.pi
++            let scatterDistance = (2.2 + 4.4 * edgeBias + 4.2 * particle.threshold) * breakup
++            let spread = 1.0 + 0.18 * breakup
++            let cloudX = offsetX * spread + cos(scatterAngle) * scatterDistance
++            let cloudY = offsetY * spread + sin(scatterAngle) * scatterDistance
++
++            // Keep the contour-first release, but spread the flight along the
++            // whole arc instead of translating one compact cloud. The leading
++            // particles arrive early; the tail still moves on its first frame.
++            let launchDelay = (1.0 - edgeBias) * 0.05 + particle.seed * 0.012
++            let lead = min(1.0, max(0.0, 0.65 * particle.seed + 0.20 * leftBias + 0.15 * edgeBias))
++            // The slowest fragments retain the original arrival deadline, so
++            // the trash animation and the overall effect duration stay intact.
++            let arrival = 1.0 - 0.38 * Self.smooth((lead - 0.15) / 0.85)
++            let phase = min(1.0, max(0.0, (flightTime - launchDelay) / max(0.001, arrival - launchDelay)))
++            let initialSpeed: CGFloat = 0.16 + 1.26 * lead
++            // Positive initial velocity for every fragment, with a broad range
++            // of speeds and stronger acceleration for the trailing fragments.
++            let travel: CGFloat
++            if initialSpeed <= 1.0 {
++                travel = initialSpeed * phase + (1.0 - initialSpeed) * phase * phase * phase
++            } else {
++                travel = phase * (initialSpeed + (1.0 - initialSpeed) * phase)
++            }
++            let remaining = 1.0 - travel
++            let envelope = sin(travel * .pi)
++            let funnel = pow(remaining, 1.65)
++            // Smoothly converge every particle toward the common centerline
++            // over the final 22% of its own path, without changing arrival time.
++            let convergence = 1.0 - Self.smooth((travel - 0.78) / 0.22)
++            let arcVariation = (particle.seed - 0.5) * 8.0
++            let turbulence = sin(particle.seed * 43.0 + phase * 9.0) * envelope * remaining * 2.8
++            let x = target.x + (source.x - target.x) * remaining + (cloudX * funnel + turbulence) * convergence
++            let crossSection = pow(remaining, 1.65)
++            // Keep the 14 pt maximum fan-out, then taper all transverse
++            // deviations together with zero slope at the start and end.
++            let lateSpread = Self.smooth((travel - 0.55) / 0.23)
++            let scatterDirection = sin(particle.seed * 97.0 + particle.x * 23.0 + particle.y * 17.0)
++            let lateOffsetY = scatterDirection * 14.0 * lateSpread
++            let spreadY = cloudY * crossSection - arcVariation * envelope + turbulence * 0.45 + lateOffsetY
++            let y = target.y + (source.y - target.y) * remaining - arcHeight * envelope + spreadY * convergence
++            let emergenceAlpha = 0.18 + 0.82 * Self.smooth(min(1.0, breakupTime * (0.88 + 0.40 * edgeBias)))
++            // Keep both the leading fragments and the last trailing fragments
++            // readable against the chat wallpaper. Do not change their trajectory.
++            let nearTarget = Self.smooth((travel - 0.45) / 0.35)
++            let lateInFlight = Self.smooth((flightTime - 0.55) / 0.30)
++            let visibilityBoost = max(nearTarget, lateInFlight)
++            let absorption = Self.smooth((phase - 0.985) / 0.015)
++            let originalAlpha = particle.alpha * self.blend * emergenceAlpha * (1.0 - 0.08 * breakup)
++            let strongerAlpha = min(1.0, sqrt(particle.alpha) * self.blend * 1.15)
++            let visibleAlpha = originalAlpha + (strongerAlpha - originalAlpha) * visibilityBoost
++            let fadeStart = 0.96 + 0.025 * visibilityBoost
++            // Preserve the initial circle, then fade into a very subtle dust trail.
++            // Keep just 10% of the V19 flight opacity once fully separated.
++            let visibilityScale: CGFloat = 1.0 - 0.60 * visibilityBoost
++            let dustOpacityScale = 1.0 - 0.90 * Self.smooth((flightTime - 0.02) / 0.20)
++            let alpha = visibleAlpha * visibilityScale * dustOpacityScale * (1.0 - Self.smooth((phase - fadeStart) / (1.0 - fadeStart)))
++            // Lower the culling threshold so faint particles reach the attractor.
++            if alpha < 0.0015 {
++                continue
++            }
++            // Preserve fine dust at launch, but avoid subpixel fragments near
++            // the trash. Shrink only during the final absorption itself.
++            let dustSize = 0.46 + 0.22 * particle.seed
++            let originalSize = (cell + 0.12) * (1.0 - (1.0 - dustSize) * breakup) * (1.0 - 0.45 * travel)
++            let readableSize = max(originalSize, 0.95 + 0.40 * particle.seed)
++            let size = (originalSize + (readableSize - originalSize) * visibilityBoost) * (1.0 - 0.35 * absorption)
++            // Darken blue fragments slightly for contrast, keeping the white
++            // microphone fragments and the original theme hue at launch.
++            let blueWeight = min(1.0, max(0.0, (particle.blue - particle.red) * 2.0))
++            let contrast = blueWeight * visibilityBoost
++            context.setFillColor(red: particle.red * (1.0 - 0.25 * contrast), green: particle.green * (1.0 - 0.22 * contrast), blue: particle.blue * (1.0 - 0.06 * contrast), alpha: alpha)
++            context.fill(CGRect(x: x - size * 0.5, y: y - size * 0.5, width: size, height: size))
++        }
++
++        // The trash is visible from commitment until the final absorption.
++        let targetAlpha = 1.0 - Self.smooth((p - 0.94) / 0.06)
++        guard targetAlpha > 0.0 else {
++            return
++        }
++        context.saveGState()
++        context.translateBy(x: target.x, y: target.y)
++        let targetScale = 1.0 + 0.14 * Self.smooth(p / 0.88)
++        context.scaleBy(x: targetScale, y: targetScale)
++        let color = p > 0.58 ? UIColor(red: 1.0, green: 0.23, blue: 0.28, alpha: 1.0) : self.tint
++        context.setStrokeColor(color.withAlphaComponent(targetAlpha).cgColor)
++        context.setLineWidth(1.65)
++        context.setLineCap(.round)
++        context.setLineJoin(.round)
++        context.move(to: CGPoint(x: -9.0, y: -5.5))
++        context.addLine(to: CGPoint(x: 9.0, y: -5.5))
++        context.move(to: CGPoint(x: -3.5, y: -5.5))
++        context.addLine(to: CGPoint(x: -3.5, y: -9.0))
++        context.addLine(to: CGPoint(x: 3.5, y: -9.0))
++        context.addLine(to: CGPoint(x: 3.5, y: -5.5))
++        context.move(to: CGPoint(x: -7.0, y: -5.5))
++        context.addLine(to: CGPoint(x: -6.0, y: 9.0))
++        context.addQuadCurve(to: CGPoint(x: -4.0, y: 10.5), control: CGPoint(x: -6.0, y: 10.5))
++        context.addLine(to: CGPoint(x: 4.0, y: 10.5))
++        context.addQuadCurve(to: CGPoint(x: 6.0, y: 9.0), control: CGPoint(x: 6.0, y: 10.5))
++        context.addLine(to: CGPoint(x: 7.0, y: -5.5))
++        for x: CGFloat in [-2.5, 2.5] {
++            context.move(to: CGPoint(x: x, y: -1.5))
++            context.addLine(to: CGPoint(x: x, y: 6.0))
++        }
++        context.strokePath()
++        context.restoreGState()
++    }
++}
+-- 
+2.44.0
+
+
+From e913a27d874f74c4baf1c9555987057cacc75f42 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 02:23:27 +0300
+Subject: [PATCH 05/10] feat: v6.1 dust
+
+---
+ .../ChatTextInputMediaRecordingButton.swift   | 10 ++--
+ .../Sources/RecordingCancelDustView.swift     | 51 +++++++++++++++++--
+ 2 files changed, 53 insertions(+), 8 deletions(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+index e804f2bc51..11a584a2b5 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/ChatTextInputMediaRecordingButton.swift
+@@ -589,7 +589,7 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+         self.recordingDustEnabled = enabled
+         // Restore the original iOS tracking geometry (no Android opt-in).
+         self.recordingDustBaseDiameter = 0.0
+-        return enabled && self.mode == .audio && !UIAccessibility.isReduceMotionEnabled && self.recordingCancelDust?.isFinishing == true && self.recordingCancelDust?.superview != nil
++        return enabled && !UIAccessibility.isReduceMotionEnabled && self.recordingCancelDust?.isFinishing == true && self.recordingCancelDust?.superview != nil
+     }
+ 
+     private func recordingDustFailure(_ reason: String) {
+@@ -605,8 +605,8 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+         if self.recordingCancelDust?.isFinishing == true {
+             return
+         }
+-        guard self.recordingDustEnabled, self.mode == .audio, !self.isAnimatingOut, !self.isDecorationFlying, !UIAccessibility.isReduceMotionEnabled else {
+-            self.recordingDustFailure("Skipped: enabled=\(self.recordingDustEnabled), audio=\(self.mode == .audio), exiting=\(self.isAnimatingOut), flying=\(self.isDecorationFlying), reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
++        guard self.recordingDustEnabled, !self.isAnimatingOut, !self.isDecorationFlying, !UIAccessibility.isReduceMotionEnabled else {
++            self.recordingDustFailure("Skipped: enabled=\(self.recordingDustEnabled), mode=\(self.mode), exiting=\(self.isAnimatingOut), flying=\(self.isDecorationFlying), reduceMotion=\(UIAccessibility.isReduceMotionEnabled)")
+             self.clearRecordingCancelDust()
+             return
+         }
+@@ -652,7 +652,9 @@ public final class ChatTextInputMediaRecordingButton: TGModernConversationInputM
+                 decoration: decoration,
+                 fillColor: self.theme.chat.inputPanel.actionControlFillColor,
+                 iconColor: self.theme.chat.inputPanel.actionControlForegroundColor,
+-                tint: self.theme.chat.inputPanel.panelControlColor
++                tint: self.theme.chat.inputPanel.panelControlColor,
++                isVideo: self.mode == .video,
++                videoIcon: self.mode == .video ? (self.recordingDustIconImage ?? PresentationResourcesChat.chatInputPanelVideoActiveButtonImage(self.theme)) : nil
+             )
+             self.recordingCancelDust = current
+             effect = current
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+index 71bfa934e9..b81aee2f1c 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -59,7 +59,7 @@ final class RecordingCancelDustView: UIView {
+ 
+     // Build the artwork directly. The native Liquid Glass decoration need not
+     // expose a readable bitmap (and the legacy circle may have empty bounds).
+-    init(circleView: UIImageView, decoration: UIView, fillColor: UIColor, iconColor: UIColor, tint: UIColor) {
++    init(circleView: UIImageView, decoration: UIView, fillColor: UIColor, iconColor: UIColor, tint: UIColor, isVideo: Bool = false, videoIcon: UIImage? = nil) {
+         let nativeWidth = circleView.bounds.width
+         let diameter: CGFloat = nativeWidth.isFinite && nativeWidth > 1.0 ? nativeWidth : 110.0
+         let count = Self.sampleCount
+@@ -68,6 +68,9 @@ final class RecordingCancelDustView: UIView {
+         var particles: [Particle] = []
+         particles.reserveCapacity(count * count)
+         let edge = 0.7 / CGFloat(count)
++        // Sample only the static video glyph, never the live Liquid Glass view.
++        // Audio retains exactly the existing procedural microphone artwork.
++        let videoMask = isVideo ? videoIcon.flatMap { Self.iconAlphaMask($0, diameter: diameter, count: count) } : nil
+         for y in 0 ..< count {
+             for x in 0 ..< count {
+                 let u = (CGFloat(x) + 0.5) / CGFloat(count) - 0.5
+@@ -79,7 +82,12 @@ final class RecordingCancelDustView: UIView {
+                 let seed = Self.random(y * count + x)
+                 // The microphone is drawn from analytic shapes in normalized
+                 // coordinates. No UIImage, CGContext or pixel readback is used.
+-                let glyph = Self.microphoneCoverage(x: u, y: v, edge: edge)
++                let glyph: CGFloat
++                if isVideo {
++                    glyph = videoMask.map { CGFloat($0[y * count + x]) / 255.0 } ?? Self.videoCoverage(x: u, y: v, edge: edge)
++                } else {
++                    glyph = Self.microphoneCoverage(x: u, y: v, edge: edge)
++                }
+                 let threshold = min(0.58, max(0.0, 0.01 + (u + 0.5) * 0.39 + seed * 0.14))
+                 particles.append(Particle(
+                     x: u, y: v,
+@@ -127,6 +135,41 @@ final class RecordingCancelDustView: UIView {
+         return fallback
+     }
+ 
++    private static func iconAlphaMask(_ image: UIImage, diameter: CGFloat, count: Int) -> [UInt8]? {
++        guard diameter > 0.0, image.size.width > 0.0, image.size.height > 0.0 else {
++            return nil
++        }
++        let canvas = CGFloat(count)
++        let scale = canvas / diameter
++        let width = image.size.width * scale
++        let height = image.size.height * scale
++        let rect = CGRect(x: (canvas - width) * 0.5, y: (canvas - height) * 0.5, width: width, height: height)
++        var pixels = [UInt8](repeating: 0, count: count * count * 4)
++        let rendered = pixels.withUnsafeMutableBytes { buffer -> Bool in
++            guard let context = CGContext(data: buffer.baseAddress, width: count, height: count, bitsPerComponent: 8, bytesPerRow: count * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
++                return false
++            }
++            context.translateBy(x: 0.0, y: canvas)
++            context.scaleBy(x: 1.0, y: -1.0)
++            context.interpolationQuality = .high
++            UIGraphicsPushContext(context)
++            image.withRenderingMode(.alwaysOriginal).draw(in: rect)
++            UIGraphicsPopContext()
++            return true
++        }
++        guard rendered else {
++            return nil
++        }
++        let alpha = stride(from: 3, to: pixels.count, by: 4).map { pixels[$0] }
++        return alpha.contains(where: { $0 > 0 }) ? alpha : nil
++    }
++
++    private static func videoCoverage(x: CGFloat, y: CGFloat, edge: CGFloat) -> CGFloat {
++        // Fallback round-video glyph if the native asset is unavailable.
++        let ring = abs(hypot(x, y) - 0.102) - 0.013
++        return Self.smooth((edge - ring) / (2.0 * edge))
++    }
++
+     private static func microphoneCoverage(x: CGFloat, y: CGFloat, edge: CGFloat) -> CGFloat {
+         // Signed distances to the rounded microphone capsule, U-shaped cradle,
+         // stem and base. Positive distance means outside the white glyph.
+@@ -357,9 +400,9 @@ final class RecordingCancelDustView: UIView {
+             let visibleAlpha = originalAlpha + (strongerAlpha - originalAlpha) * visibilityBoost
+             let fadeStart = 0.96 + 0.025 * visibilityBoost
+             // Preserve the initial circle, then fade into a very subtle dust trail.
+-            // Keep just 10% of the V19 flight opacity once fully separated.
++            // Keep 26.25% of the V19 flight opacity once fully separated (1.75x V22).
+             let visibilityScale: CGFloat = 1.0 - 0.60 * visibilityBoost
+-            let dustOpacityScale = 1.0 - 0.90 * Self.smooth((flightTime - 0.02) / 0.20)
++            let dustOpacityScale = 1.0 - 0.7375 * Self.smooth((flightTime - 0.02) / 0.20)
+             let alpha = visibleAlpha * visibilityScale * dustOpacityScale * (1.0 - Self.smooth((phase - fadeStart) / (1.0 - fadeStart)))
+             // Lower the culling threshold so faint particles reach the attractor.
+             if alpha < 0.0015 {
+-- 
+2.44.0
+
+
+From 0faf159e83ff6892378566788ee40a77cff2f9a9 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 02:28:56 +0300
+Subject: [PATCH 06/10] feat: v6.2 dust
+
+---
+ .../Sources/RecordingCancelDustView.swift     | 29 +++++++++----------
+ 1 file changed, 14 insertions(+), 15 deletions(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+index b81aee2f1c..52bb9653b7 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -363,27 +363,26 @@ final class RecordingCancelDustView: UIView {
+             let arrival = 1.0 - 0.38 * Self.smooth((lead - 0.15) / 0.85)
+             let phase = min(1.0, max(0.0, (flightTime - launchDelay) / max(0.001, arrival - launchDelay)))
+             let initialSpeed: CGFloat = 0.16 + 1.26 * lead
+-            // Positive initial velocity for every fragment, with a broad range
+-            // of speeds and stronger acceleration for the trailing fragments.
+-            let travel: CGFloat
+-            if initialSpeed <= 1.0 {
+-                travel = initialSpeed * phase + (1.0 - initialSpeed) * phase * phase * phase
+-            } else {
+-                travel = phase * (initialSpeed + (1.0 - initialSpeed) * phase)
+-            }
++            // One continuous cubic Hermite curve across the entire speed range.
++            // Preserve the different arrival times and positive launch velocity.
++            let endSpeed: CGFloat = 2.30 - 1.72 * lead
++            let phase2 = phase * phase
++            let phase3 = phase2 * phase
++            let travel = min(1.0, max(0.0, (3.0 * phase2 - 2.0 * phase3) + initialSpeed * (phase3 - 2.0 * phase2 + phase) + endSpeed * (phase3 - phase2)))
+             let remaining = 1.0 - travel
+             let envelope = sin(travel * .pi)
+             let funnel = pow(remaining, 1.65)
+-            // Smoothly converge every particle toward the common centerline
+-            // over the final 22% of its own path, without changing arrival time.
+-            let convergence = 1.0 - Self.smooth((travel - 0.78) / 0.22)
++            // Start a gradual, zero-slope and zero-acceleration taper earlier.
++            let taper = min(1.0, max(0.0, (travel - 0.70) / 0.30))
++            let convergence = 1.0 - taper * taper * taper * (taper * (taper * 6.0 - 15.0) + 10.0)
+             let arcVariation = (particle.seed - 0.5) * 8.0
+-            let turbulence = sin(particle.seed * 43.0 + phase * 9.0) * envelope * remaining * 2.8
++            // Low-frequency drift along the path instead of fast local oscillation.
++            let turbulence = sin(particle.seed * 2.0 * CGFloat.pi + travel * 4.0) * envelope * remaining * 1.8
+             let x = target.x + (source.x - target.x) * remaining + (cloudX * funnel + turbulence) * convergence
+             let crossSection = pow(remaining, 1.65)
+-            // Keep the 14 pt maximum fan-out, then taper all transverse
+-            // deviations together with zero slope at the start and end.
+-            let lateSpread = Self.smooth((travel - 0.55) / 0.23)
++            // Build the same fan-out gradually across a longer path segment,
++            // so the stream does not suddenly flare before it converges.
++            let lateSpread = Self.smooth((travel - 0.40) / 0.30)
+             let scatterDirection = sin(particle.seed * 97.0 + particle.x * 23.0 + particle.y * 17.0)
+             let lateOffsetY = scatterDirection * 14.0 * lateSpread
+             let spreadY = cloudY * crossSection - arcVariation * envelope + turbulence * 0.45 + lateOffsetY
+-- 
+2.44.0
+
+
+From 9854ca54ea27d1f00b989584c9afa07a005d4d51 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 15:07:10 +0300
+Subject: [PATCH 07/10] feat: v6.22 dust
+
+---
+ .../Sources/RecordingCancelDustView.swift     | 194 ++++++++++--------
+ 1 file changed, 111 insertions(+), 83 deletions(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+index 52bb9653b7..db7dec75ee 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -39,6 +39,18 @@ final class RecordingCancelDustView: UIView {
+     private static let sampleCount = 56
+     private static let breakupDuration: CFTimeInterval = 0.15
+     private static let flightDuration: CFTimeInterval = 0.43
++    private static let particleDuration: CFTimeInterval = 0.80
++    // Keep V29's original trash clock and only extend its peak hold to cover
++    // the longer reference flight. The original fade-out follows absorption.
++    private static let flightExtension: CFTimeInterval = particleDuration - (breakupDuration + flightDuration) * 0.88
++
++    // Reference envelope measured in the source video. Width and height are
++    // relative to the displayed button diameter, not screen pixels. The final
++    // entries are extrapolated to let the remaining dust enter the trash.
++    private static let cloudTimes: [CGFloat] = [0.0, 0.067, 0.133, 0.217, 0.350, 0.450, 0.550, 0.633, 0.733, 0.767, 0.800]
++    private static let cloudCenters: [CGFloat] = [0.0, 0.006, 0.014, 0.029, 0.145, 0.320, 0.513, 0.709, 0.887, 0.940, 1.0]
++    private static let cloudWidths: [CGFloat] = [1.0, 1.41, 1.40, 1.36, 1.62, 1.89, 2.56, 2.55, 2.10, 1.75, 1.40]
++    private static let cloudHeights: [CGFloat] = [1.0, 1.26, 1.13, 0.99, 0.88, 0.69, 0.53, 0.42, 0.30, 0.27, 0.23]
+     private let particles: [Particle]
+     private let nativeStates: [NativeState]
+     private let tint: UIColor
+@@ -195,6 +207,36 @@ final class RecordingCancelDustView: UIView {
+         return t * t * (3.0 - 2.0 * t)
+     }
+ 
++    // Shape-preserving cubic Hermite interpolation. A local extremum has zero
++    // slope; monotone segments use harmonic tangents to prevent overshoot.
++    private static func cloudSample(_ values: [CGFloat], time: CGFloat) -> CGFloat {
++        let times = Self.cloudTimes
++        let last = times.count - 1
++        if time <= times[0] { return values[0] }
++        if time >= times[last] { return values[last] }
++        var i = 0
++        while i < last - 1 && time > times[i + 1] { i += 1 }
++        func secant(_ j: Int) -> CGFloat {
++            return (values[j + 1] - values[j]) / (times[j + 1] - times[j])
++        }
++        func tangent(_ j: Int) -> CGFloat {
++            if j == 0 || j == last { return 0.0 }
++            let a = secant(j - 1)
++            let b = secant(j)
++            if a * b <= 0.0 { return 0.0 }
++            return 2.0 * a * b / (a + b)
++        }
++        let dt = times[i + 1] - times[i]
++        let u = (time - times[i]) / dt
++        let u2 = u * u
++        let u3 = u2 * u
++        let start = (2.0 * u3 - 3.0 * u2 + 1.0) * values[i]
++        let end = (-2.0 * u3 + 3.0 * u2) * values[i + 1]
++        let m0 = (u3 - 2.0 * u2 + u) * dt * tangent(i)
++        let m1 = (u3 - u2) * dt * tangent(i + 1)
++        return min(max(values[i], values[i + 1]), max(min(values[i], values[i + 1]), start + end + m0 + m1))
++    }
++
+     func update(in window: UIWindow, host: UIView, sourceAnchor: CGPoint, target: CGPoint, translation: CGFloat) {
+         guard !self.isFinishing else {
+             return
+@@ -207,7 +249,7 @@ final class RecordingCancelDustView: UIView {
+         // finger displacement, now drives the entire particle flight.
+         self.progress = 0.0
+         self.blend = 1.0
+-        let radius = self.diameter * 0.5 + 20.0
++        let radius = self.diameter * 0.80 + 20.0
+         let arcPadding: CGFloat = 82.0
+         let region = CGRect(
+             x: min(self.source.x, target.x) - radius,
+@@ -284,8 +326,8 @@ final class RecordingCancelDustView: UIView {
+ 
+     private func tick(_ link: CADisplayLink) {
+         let elapsed = max(0.0, link.timestamp - self.finishStart)
+-        // Keep the original total duration and trash animation clock.
+-        let duration = Self.breakupDuration + Self.flightDuration
++        // Extend the particle clock; draw() retains the original trash keyframes.
++        let duration = Self.breakupDuration + Self.flightDuration + Self.flightExtension
+         let t = min(1.0, CGFloat(elapsed / duration))
+         self.progress = self.finishProgress + (1.0 - self.finishProgress) * t
+         self.blend = self.finishBlend + (1.0 - self.finishBlend) * Self.smooth(t * 3.0)
+@@ -324,99 +366,85 @@ final class RecordingCancelDustView: UIView {
+         let source = CGPoint(x: self.source.x - self.drawingOrigin.x, y: self.source.y - self.drawingOrigin.y)
+         let target = CGPoint(x: self.attractor.x - self.drawingOrigin.x, y: self.attractor.y - self.drawingOrigin.y)
+         let cell = self.diameter * self.scale / CGFloat(Self.sampleCount)
+-        let p = self.progress
+         context.setAllowsAntialiasing(true)
+ 
+-        let duration = Self.breakupDuration + Self.flightDuration
+-        let split = CGFloat(Self.breakupDuration / duration)
+-        // Break up locally during the first ~68 ms, overlapping the flight.
+-        let breakupTime = min(1.0, p / (split * 0.45))
+-        // Start attraction immediately; preserve the original arrival time
+-        // and the entire trash animation clock (including its color and scale).
+-        let particleArrivalProgress: CGFloat = 0.88
+-        let flightTime = max(0.0, min(1.0, p / particleArrivalProgress))
+-        let arcHeight: CGFloat = min(46.0, max(28.0, abs(source.x - target.x) * 0.15))
++        let duration = CGFloat(Self.breakupDuration + Self.flightDuration)
++        let extra = CGFloat(Self.flightExtension)
++        let elapsed = self.progress * (duration + extra)
++        let arrivalTime = duration * 0.88
++        // Retain the original trash clock, including the existing peak hold.
++        let p = min(1.0, (min(elapsed, arrivalTime) + max(0.0, elapsed - arrivalTime - extra)) / duration)
++        let dustDuration = CGFloat(Self.particleDuration)
++        let time = min(dustDuration, elapsed)
++        let flightTime = time / dustDuration
++        let displayedDiameter = self.diameter * self.scale
++        let distance = max(1.0, abs(source.x - target.x))
++        let direction: CGFloat = source.x >= target.x ? 1.0 : -1.0
++        let centerProgress = Self.cloudSample(Self.cloudCenters, time: time)
++        let width = Self.cloudSample(Self.cloudWidths, time: time)
++        let height = Self.cloudSample(Self.cloudHeights, time: time)
++        let ribbon = Self.smooth((time - 0.200) / 0.350)
++        let arcHeight = distance * 0.06
++        // The latent center continues behind the absorption plane. This
++        // swallows the tail without ever squeezing all particles onto a line.
++        let terminalAdvance = displayedDiameter * 0.80 * Self.smooth((time - 0.700) / 0.100)
++        let centerX = source.x + (target.x - source.x) * centerProgress - direction * terminalAdvance
++        let absorptionWidth = min(12.0, max(6.0, displayedDiameter * 0.14))
+ 
+         for particle in self.particles {
+-            let offsetX = particle.x * self.diameter * self.scale
+-            let offsetY = particle.y * self.diameter * self.scale
+-            let leftBias = min(1.0, max(0.0, 0.5 - particle.x))
+-            let radial = min(1.0, max(0.0, hypot(particle.x, particle.y) * 2.0))
+-            let edgeBias = Self.smooth((radial - 0.42) / 0.58)
++            let radial = min(1.0, hypot(particle.x, particle.y) * 2.0)
++            let edgeBias = Self.smooth((radial - 0.38) / 0.62)
++            // Edge starts immediately; interior follows within about 45 ms.
++            // Each fragment begins moving as it breaks, with no flight pause.
++            let release = (1.0 - edgeBias) * 0.040 + particle.seed * 0.006
++            let breakup = Self.smooth((time - release) / (0.064 + (1.0 - edgeBias) * 0.030))
++            let axial = direction * particle.x
++            let jitterAngle = particle.seed * 2.0 * CGFloat.pi
++            let jitter = displayedDiameter * (0.012 + 0.026 * particle.threshold) * breakup
++            let skew = ribbon * 0.40
++            // A wider rear body and a longer, pointed leading front. Both
++            // axes deform continuously from the original circular artwork.
++            let stretchedX = axial * width * (1.0 - 2.0 * skew * axial)
++            let localX = axial + (stretchedX - axial) * breakup
++            let x = centerX + direction * (localX * displayedDiameter + cos(jitterAngle) * jitter)
++            let signedDistance = (x - target.x) * direction
++            let travel = min(1.0, max(0.0, 1.0 - signedDistance / distance))
++            // Absorb across the basket's finite opening rather than converging
++            // to one point. No visible particles can accumulate past it.
++            let captureAlpha = Self.smooth((signedDistance + absorptionWidth * 0.30) / absorptionWidth)
++            if captureAlpha <= 0.001 { continue }
++            let front = Self.smooth((0.10 - axial) / 0.60)
++            let frontTaper = 1.0 - 0.76 * ribbon * front
++            let stretchedY = particle.y * height * frontTaper
++            let localY = particle.y + (stretchedY - particle.y) * breakup
++            let pathProgress = min(1.0, max(0.0, centerProgress + (travel - centerProgress) * ribbon))
++            // Lift only the dust arrival point by 2 pt; keep the trash position unchanged.
++            let pathY = source.y + (target.y - 2.0 - source.y) * pathProgress - arcHeight * sin(pathProgress * .pi)
++            let y = pathY + localY * displayedDiameter + sin(jitterAngle) * jitter
+ 
+-            // First the outer contour peels off and starts moving to the trash.
+-            // Almost immediately afterwards, the inner particles appear and join.
+-            let breakup = Self.smooth(min(1.0, breakupTime * (1.05 + 0.55 * edgeBias + 0.08 * particle.seed)))
+-            let scatterAngle = particle.seed * 2.0 * CGFloat.pi
+-            let scatterDistance = (2.2 + 4.4 * edgeBias + 4.2 * particle.threshold) * breakup
+-            let spread = 1.0 + 0.18 * breakup
+-            let cloudX = offsetX * spread + cos(scatterAngle) * scatterDistance
+-            let cloudY = offsetY * spread + sin(scatterAngle) * scatterDistance
+-
+-            // Keep the contour-first release, but spread the flight along the
+-            // whole arc instead of translating one compact cloud. The leading
+-            // particles arrive early; the tail still moves on its first frame.
+-            let launchDelay = (1.0 - edgeBias) * 0.05 + particle.seed * 0.012
+-            let lead = min(1.0, max(0.0, 0.65 * particle.seed + 0.20 * leftBias + 0.15 * edgeBias))
+-            // The slowest fragments retain the original arrival deadline, so
+-            // the trash animation and the overall effect duration stay intact.
+-            let arrival = 1.0 - 0.38 * Self.smooth((lead - 0.15) / 0.85)
+-            let phase = min(1.0, max(0.0, (flightTime - launchDelay) / max(0.001, arrival - launchDelay)))
+-            let initialSpeed: CGFloat = 0.16 + 1.26 * lead
+-            // One continuous cubic Hermite curve across the entire speed range.
+-            // Preserve the different arrival times and positive launch velocity.
+-            let endSpeed: CGFloat = 2.30 - 1.72 * lead
+-            let phase2 = phase * phase
+-            let phase3 = phase2 * phase
+-            let travel = min(1.0, max(0.0, (3.0 * phase2 - 2.0 * phase3) + initialSpeed * (phase3 - 2.0 * phase2 + phase) + endSpeed * (phase3 - phase2)))
+-            let remaining = 1.0 - travel
+-            let envelope = sin(travel * .pi)
+-            let funnel = pow(remaining, 1.65)
+-            // Start a gradual, zero-slope and zero-acceleration taper earlier.
+-            let taper = min(1.0, max(0.0, (travel - 0.70) / 0.30))
+-            let convergence = 1.0 - taper * taper * taper * (taper * (taper * 6.0 - 15.0) + 10.0)
+-            let arcVariation = (particle.seed - 0.5) * 8.0
+-            // Low-frequency drift along the path instead of fast local oscillation.
+-            let turbulence = sin(particle.seed * 2.0 * CGFloat.pi + travel * 4.0) * envelope * remaining * 1.8
+-            let x = target.x + (source.x - target.x) * remaining + (cloudX * funnel + turbulence) * convergence
+-            let crossSection = pow(remaining, 1.65)
+-            // Build the same fan-out gradually across a longer path segment,
+-            // so the stream does not suddenly flare before it converges.
+-            let lateSpread = Self.smooth((travel - 0.40) / 0.30)
+-            let scatterDirection = sin(particle.seed * 97.0 + particle.x * 23.0 + particle.y * 17.0)
+-            let lateOffsetY = scatterDirection * 14.0 * lateSpread
+-            let spreadY = cloudY * crossSection - arcVariation * envelope + turbulence * 0.45 + lateOffsetY
+-            let y = target.y + (source.y - target.y) * remaining - arcHeight * envelope + spreadY * convergence
+-            let emergenceAlpha = 0.18 + 0.82 * Self.smooth(min(1.0, breakupTime * (0.88 + 0.40 * edgeBias)))
+-            // Keep both the leading fragments and the last trailing fragments
+-            // readable against the chat wallpaper. Do not change their trajectory.
++            // Preserve V29's flight contrast and opacity while keeping the
++            // initial solid button readable before the contour peels away.
+             let nearTarget = Self.smooth((travel - 0.45) / 0.35)
+             let lateInFlight = Self.smooth((flightTime - 0.55) / 0.30)
+             let visibilityBoost = max(nearTarget, lateInFlight)
+-            let absorption = Self.smooth((phase - 0.985) / 0.015)
+-            let originalAlpha = particle.alpha * self.blend * emergenceAlpha * (1.0 - 0.08 * breakup)
++            let absorption = 1.0 - captureAlpha
++            let originalAlpha = particle.alpha * self.blend * (1.0 - 0.08 * breakup)
+             let strongerAlpha = min(1.0, sqrt(particle.alpha) * self.blend * 1.15)
+             let visibleAlpha = originalAlpha + (strongerAlpha - originalAlpha) * visibilityBoost
+-            let fadeStart = 0.96 + 0.025 * visibilityBoost
+-            // Preserve the initial circle, then fade into a very subtle dust trail.
+-            // Keep 26.25% of the V19 flight opacity once fully separated (1.75x V22).
+             let visibilityScale: CGFloat = 1.0 - 0.60 * visibilityBoost
+-            let dustOpacityScale = 1.0 - 0.7375 * Self.smooth((flightTime - 0.02) / 0.20)
+-            let alpha = visibleAlpha * visibilityScale * dustOpacityScale * (1.0 - Self.smooth((phase - fadeStart) / (1.0 - fadeStart)))
+-            // Lower the culling threshold so faint particles reach the attractor.
+-            if alpha < 0.0015 {
+-                continue
+-            }
+-            // Preserve fine dust at launch, but avoid subpixel fragments near
+-            // the trash. Shrink only during the final absorption itself.
++            let dustOpacityScale = 1.0 - 0.58 * Self.smooth((flightTime - 0.02) / 0.20)
++            let blueWeight = min(1.0, max(0.0, (particle.blue - particle.red) * 2.0))
++            let earlyContrast = Self.smooth((flightTime - 0.015) / 0.055) * (1.0 - Self.smooth((flightTime - 0.22) / 0.18))
++            let earlyOpacity = 1.0 + 0.50 * earlyContrast * blueWeight
++            let dustAlpha = min(1.0, visibleAlpha * visibilityScale * dustOpacityScale * earlyOpacity)
++            let intactAlpha = particle.alpha * self.blend
++            let alpha = (intactAlpha + (dustAlpha - intactAlpha) * breakup) * captureAlpha
++            if alpha < 0.0015 { continue }
+             let dustSize = 0.46 + 0.22 * particle.seed
+-            let originalSize = (cell + 0.12) * (1.0 - (1.0 - dustSize) * breakup) * (1.0 - 0.45 * travel)
++            let originalSize = (cell + 0.12) * (1.0 - (1.0 - dustSize) * breakup) * (1.0 - 0.45 * travel * breakup)
+             let readableSize = max(originalSize, 0.95 + 0.40 * particle.seed)
+-            let size = (originalSize + (readableSize - originalSize) * visibilityBoost) * (1.0 - 0.35 * absorption)
+-            // Darken blue fragments slightly for contrast, keeping the white
+-            // microphone fragments and the original theme hue at launch.
+-            let blueWeight = min(1.0, max(0.0, (particle.blue - particle.red) * 2.0))
+-            let contrast = blueWeight * visibilityBoost
++            let size = (originalSize + (readableSize - originalSize) * visibilityBoost * breakup) * (1.0 - 0.35 * absorption)
++            let contrast = blueWeight * max(visibilityBoost, 0.85 * earlyContrast) * breakup
+             context.setFillColor(red: particle.red * (1.0 - 0.25 * contrast), green: particle.green * (1.0 - 0.22 * contrast), blue: particle.blue * (1.0 - 0.06 * contrast), alpha: alpha)
+             context.fill(CGRect(x: x - size * 0.5, y: y - size * 0.5, width: size, height: size))
+         }
+-- 
+2.44.0
+
+
+From 63cb379dc8d4b56204f57e99e1b089221de347fd Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 15:13:20 +0300
+Subject: [PATCH 08/10] feat: v6.23 dust
+
+---
+ .../Sources/RecordingCancelDustView.swift                     | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+index db7dec75ee..28032e2c14 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -384,7 +384,9 @@ final class RecordingCancelDustView: UIView {
+         let width = Self.cloudSample(Self.cloudWidths, time: time)
+         let height = Self.cloudSample(Self.cloudHeights, time: time)
+         let ribbon = Self.smooth((time - 0.200) / 0.350)
+-        let arcHeight = distance * 0.06
++        // Raise the middle of the dust path by 4.5 pt; the sine envelope
++        // keeps the original start and the V31 arrival offset unchanged.
++        let arcHeight = distance * 0.06 + 4.5
+         // The latent center continues behind the absorption plane. This
+         // swallows the tail without ever squeezing all particles onto a line.
+         let terminalAdvance = displayedDiameter * 0.80 * Self.smooth((time - 0.700) / 0.100)
+-- 
+2.44.0
+
+
+From 52687e8623ccf6adc4db8ce6eb8446ba0c1f5647 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 15:17:55 +0300
+Subject: [PATCH 09/10] feat: v6.24 dust
+
+---
+ .../Sources/RecordingCancelDustView.swift     | 42 ++-----------------
+ 1 file changed, 3 insertions(+), 39 deletions(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+index 28032e2c14..08e04d271f 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -40,8 +40,7 @@ final class RecordingCancelDustView: UIView {
+     private static let breakupDuration: CFTimeInterval = 0.15
+     private static let flightDuration: CFTimeInterval = 0.43
+     private static let particleDuration: CFTimeInterval = 0.80
+-    // Keep V29's original trash clock and only extend its peak hold to cover
+-    // the longer reference flight. The original fade-out follows absorption.
++    // Keep the existing V32 particle clock and lifetime.
+     private static let flightExtension: CFTimeInterval = particleDuration - (breakupDuration + flightDuration) * 0.88
+ 
+     // Reference envelope measured in the source video. Width and height are
+@@ -326,7 +325,7 @@ final class RecordingCancelDustView: UIView {
+ 
+     private func tick(_ link: CADisplayLink) {
+         let elapsed = max(0.0, link.timestamp - self.finishStart)
+-        // Extend the particle clock; draw() retains the original trash keyframes.
++        // Keep particle timing independent of the native composer animation.
+         let duration = Self.breakupDuration + Self.flightDuration + Self.flightExtension
+         let t = min(1.0, CGFloat(elapsed / duration))
+         self.progress = self.finishProgress + (1.0 - self.finishProgress) * t
+@@ -371,9 +370,6 @@ final class RecordingCancelDustView: UIView {
+         let duration = CGFloat(Self.breakupDuration + Self.flightDuration)
+         let extra = CGFloat(Self.flightExtension)
+         let elapsed = self.progress * (duration + extra)
+-        let arrivalTime = duration * 0.88
+-        // Retain the original trash clock, including the existing peak hold.
+-        let p = min(1.0, (min(elapsed, arrivalTime) + max(0.0, elapsed - arrivalTime - extra)) / duration)
+         let dustDuration = CGFloat(Self.particleDuration)
+         let time = min(dustDuration, elapsed)
+         let flightTime = time / dustDuration
+@@ -450,38 +446,6 @@ final class RecordingCancelDustView: UIView {
+             context.setFillColor(red: particle.red * (1.0 - 0.25 * contrast), green: particle.green * (1.0 - 0.22 * contrast), blue: particle.blue * (1.0 - 0.06 * contrast), alpha: alpha)
+             context.fill(CGRect(x: x - size * 0.5, y: y - size * 0.5, width: size, height: size))
+         }
+-
+-        // The trash is visible from commitment until the final absorption.
+-        let targetAlpha = 1.0 - Self.smooth((p - 0.94) / 0.06)
+-        guard targetAlpha > 0.0 else {
+-            return
+-        }
+-        context.saveGState()
+-        context.translateBy(x: target.x, y: target.y)
+-        let targetScale = 1.0 + 0.14 * Self.smooth(p / 0.88)
+-        context.scaleBy(x: targetScale, y: targetScale)
+-        let color = p > 0.58 ? UIColor(red: 1.0, green: 0.23, blue: 0.28, alpha: 1.0) : self.tint
+-        context.setStrokeColor(color.withAlphaComponent(targetAlpha).cgColor)
+-        context.setLineWidth(1.65)
+-        context.setLineCap(.round)
+-        context.setLineJoin(.round)
+-        context.move(to: CGPoint(x: -9.0, y: -5.5))
+-        context.addLine(to: CGPoint(x: 9.0, y: -5.5))
+-        context.move(to: CGPoint(x: -3.5, y: -5.5))
+-        context.addLine(to: CGPoint(x: -3.5, y: -9.0))
+-        context.addLine(to: CGPoint(x: 3.5, y: -9.0))
+-        context.addLine(to: CGPoint(x: 3.5, y: -5.5))
+-        context.move(to: CGPoint(x: -7.0, y: -5.5))
+-        context.addLine(to: CGPoint(x: -6.0, y: 9.0))
+-        context.addQuadCurve(to: CGPoint(x: -4.0, y: 10.5), control: CGPoint(x: -6.0, y: 10.5))
+-        context.addLine(to: CGPoint(x: 4.0, y: 10.5))
+-        context.addQuadCurve(to: CGPoint(x: 6.0, y: 9.0), control: CGPoint(x: 6.0, y: 10.5))
+-        context.addLine(to: CGPoint(x: 7.0, y: -5.5))
+-        for x: CGFloat in [-2.5, 2.5] {
+-            context.move(to: CGPoint(x: x, y: -1.5))
+-            context.addLine(to: CGPoint(x: x, y: 6.0))
+-        }
+-        context.strokePath()
+-        context.restoreGState()
++        // The composer owns the BinRed Lottie animation. Draw only dust here.
+     }
+ }
+-- 
+2.44.0
+
+
+From 6c79b742fcd69d552d456e9b2921e5af081a4998 Mon Sep 17 00:00:00 2001
+From: col3name <mmikushov@instaloper.com>
+Date: Sat, 28 Nov 2026 16:10:13 +0300
+Subject: [PATCH 10/10] feat: v6.25 dust
+
+---
+ .../Sources/RecordingCancelDustView.swift            | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+index 08e04d271f..6ac3f1438b 100644
+--- a/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
++++ b/submodules/TelegramUI/Components/ChatTextInputMediaRecordingButton/Sources/RecordingCancelDustView.swift
+@@ -14,6 +14,7 @@ final class RecordingCancelDustView: UIView {
+         let alpha: CGFloat
+         let seed: CGFloat
+         let threshold: CGFloat
++        let retainedInFlight: Bool
+     }
+ 
+     private final class NativeState {
+@@ -37,6 +38,8 @@ final class RecordingCancelDustView: UIView {
+     }
+ 
+     private static let sampleCount = 56
++    // Keep the initial artwork fully sampled, then retain 70% of the flying dust.
++    private static let flightDensity: CGFloat = 0.70
+     private static let breakupDuration: CFTimeInterval = 0.15
+     private static let flightDuration: CFTimeInterval = 0.43
+     private static let particleDuration: CFTimeInterval = 0.80
+@@ -106,7 +109,8 @@ final class RecordingCancelDustView: UIView {
+                     green: fill.1 + (foreground.1 - fill.1) * glyph,
+                     blue: fill.2 + (foreground.2 - fill.2) * glyph,
+                     alpha: coverage * (fill.3 + (foreground.3 - fill.3) * glyph),
+-                    seed: seed, threshold: threshold
++                    seed: seed, threshold: threshold,
++                    retainedInFlight: Self.random((y * count + x) ^ 0x5a5a) < Self.flightDensity
+                 ))
+             }
+         }
+@@ -388,8 +392,11 @@ final class RecordingCancelDustView: UIView {
+         let terminalAdvance = displayedDiameter * 0.80 * Self.smooth((time - 0.700) / 0.100)
+         let centerX = source.x + (target.x - source.x) * centerProgress - direction * terminalAdvance
+         let absorptionWidth = min(12.0, max(6.0, displayedDiameter * 0.14))
++        // Fade a fixed subset after breakup, never randomly resample per frame.
++        let thinning = Self.smooth((time - 0.080) / 0.100)
+ 
+         for particle in self.particles {
++            if !particle.retainedInFlight && thinning >= 1.0 { continue }
+             let radial = min(1.0, hypot(particle.x, particle.y) * 2.0)
+             let edgeBias = Self.smooth((radial - 0.38) / 0.62)
+             // Edge starts immediately; interior follows within about 45 ms.
+@@ -436,7 +443,8 @@ final class RecordingCancelDustView: UIView {
+             let earlyOpacity = 1.0 + 0.50 * earlyContrast * blueWeight
+             let dustAlpha = min(1.0, visibleAlpha * visibilityScale * dustOpacityScale * earlyOpacity)
+             let intactAlpha = particle.alpha * self.blend
+-            let alpha = (intactAlpha + (dustAlpha - intactAlpha) * breakup) * captureAlpha
++            let densityAlpha: CGFloat = particle.retainedInFlight ? 1.0 : 1.0 - thinning
++            let alpha = (intactAlpha + (dustAlpha - intactAlpha) * breakup) * captureAlpha * densityAlpha
+             if alpha < 0.0015 { continue }
+             let dustSize = 0.46 + 0.22 * particle.seed
+             let originalSize = (cell + 0.12) * (1.0 - (1.0 - dustSize) * breakup) * (1.0 - 0.45 * travel * breakup)
+-- 
+2.44.0
+
