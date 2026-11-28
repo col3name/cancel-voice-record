@@ -1,6 +1,8 @@
-# Recording Cancel Dust Effect — Telegram iOS
+# Voice Recording Cancel Dust Effect
 
- Particle disintegration animation for cancelling voice and video message recordings in Telegram iOS.
+Particle disintegration effect when cancelling voice and video message recordings, with a smooth dust trail flowing into the trash icon
+
+[Video Motion](motion.mp4)
 
 <img src=preview.jpeg width=70% />
 <img src=download.png width=70% />
